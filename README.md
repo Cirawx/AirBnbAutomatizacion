@@ -23,7 +23,7 @@ Este proyecto es un sistema integrado para la gestión automatizada y panel de c
 
 ## 🛠️ Cómo Iniciar
 
-1. Clona o abre este directorio `/Users/camiloignacio/.gemini/antigravity/scratch/airbnb-automation` como tu espacio de trabajo (Active Workspace).
+1. Abre tu espacio de trabajo (Active Workspace).
 2. Levanta los servicios locales:
    ```bash
    docker-compose up -d
