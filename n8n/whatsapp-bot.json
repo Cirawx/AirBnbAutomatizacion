@@ -1,0 +1,382 @@
+{
+  "name": "Airbnb WhatsApp Chatbot & FAQ Router",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-webhook",
+        "options": {}
+      },
+      "id": "1d8b9e6f-ef88-4bb4-ac99-4e45b144b20a",
+      "name": "Webhook (Evolution API)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "guestPhone",
+              "value": "={{ $json.body.data.key.remoteJid.split('@')[0] }}"
+            },
+            {
+              "name": "messageText",
+              "value": "={{ ($json.body.data.message.conversation || $json.body.data.message.extendedTextMessage?.text || '').toLowerCase().trim() }}"
+            },
+            {
+              "name": "isFromMe",
+              "value": "={{ $json.body.data.key.fromMe }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e81e9f1a-b362-411a-8bb7-09d57a26fbc1",
+      "name": "Extract Message Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        300,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.isFromMe }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "890532ea-52b5-4b05-a3d1-d25a818c352a",
+      "name": "Ignore Sent Messages",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        500,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT r.id as reservation_id, r.property_id, r.guest_name, p.name as property_name \nFROM reservations r \nJOIN properties p ON r.property_id = p.id \nWHERE (r.guest_phone = '+' || $1 OR r.guest_phone = $1) \n  AND CURRENT_DATE >= (r.check_in - INTERVAL '2 days') \n  AND CURRENT_DATE <= (r.check_out + INTERVAL '1 day')\nLIMIT 1;"
+      },
+      "id": "fa9cbb9a-db1d-4eb7-a72d-4118f6f571b5",
+      "name": "Get Active Reservation (Supabase)",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        720,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValueString": "={{ $node[\"Extract Message Data\"].json[\"messageText\"] }}"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "",
+                    "operator": "contains",
+                    "rightValue": "wifi"
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputLabel": "Wifi Query"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValueString": "={{ $node[\"Extract Message Data\"].json[\"messageText\"] }}"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "",
+                    "operator": "contains",
+                    "rightValue": "clave"
+                  },
+                  {
+                    "leftValue": "",
+                    "operator": "contains",
+                    "rightValue": "chapa"
+                  },
+                  {
+                    "leftValue": "",
+                    "operator": "contains",
+                    "rightValue": "entrar"
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputLabel": "Access Key Query"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValueString": "={{ $node[\"Extract Message Data\"].json[\"messageText\"] }}"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "",
+                    "operator": "contains",
+                    "rightValue": "estacionamiento"
+                  },
+                  {
+                    "leftValue": "",
+                    "operator": "contains",
+                    "rightValue": "auto"
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputLabel": "Parking Query"
+            }
+          ]
+        },
+        "fallbackOutput": "Default Response"
+      },
+      "id": "786bc67e-409b-47eb-baee-9ee63a92b2ff",
+      "name": "Route Keyword",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 1,
+      "position": [
+        940,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT response_text FROM faq_responses WHERE property_id = $1 AND keyword = 'wifi' LIMIT 1;"
+      },
+      "id": "e883921e-128a-4467-bc5e-ff1101ab0348",
+      "name": "Query Wifi FAQ",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        150
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT response_text FROM faq_responses WHERE property_id = $1 AND keyword = 'clave' LIMIT 1;"
+      },
+      "id": "42fbb1ee-6a5a-45c1-bd90-7fef29281a8b",
+      "name": "Query Key FAQ",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT response_text FROM faq_responses WHERE property_id = $1 AND keyword = 'estacionamiento' LIMIT 1;"
+      },
+      "id": "01efc9b9-d2b6-4e56-91e8-6e54589d1ba9",
+      "name": "Query Parking FAQ",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        410
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://evolution-api:8080/message/sendText/airbnb_bot",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "mi_super_secreta_apikey_123"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"number\": \"{{ $node[\\\"Extract Message Data\\\"].json[\\\"guestPhone\\\"] }}\",\n  \"options\": {\n    \"delay\": 1200,\n    \"presence\": \"composing\"\n  },\n  \"textMessage\": {\n    \"text\": \"{{ $json.response_text || 'Disculpa, no encontré esa información en la guía del departamento. ¿Deseas que contacte al administrador?' }}\"\n  }\n}"
+      },
+      "id": "528574d3-7d72-47cb-bfcc-7eaefb90d20d",
+      "name": "Send WhatsApp Answer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        1460,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://evolution-api:8080/message/sendText/airbnb_bot",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "mi_super_secreta_apikey_123"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"number\": \"{{ $node[\\\"Extract Message Data\\\"].json[\\\"guestPhone\\\"] }}\",\n  \"options\": {\n    \"delay\": 1200,\n    \"presence\": \"composing\"\n  },\n  \"textMessage\": {\n    \"text\": \"¡Hola! Soy el asistente virtual de tus departamentos Airbnb. 🤖\\n\\nNo logré identificar una consulta específica. Escribe palabras clave como:\\n📶 *WiFi* - Datos de conexión\\n🔑 *Clave* - Método de acceso\\n🚗 *Estacionamiento* - Detalles del vehículo\"\n  }\n}"
+      },
+      "id": "993dc8c1-1e9a-4ad9-b68a-cf87ab09c4d9",
+      "name": "Send Welcome/Menu Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        1180,
+        550
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook (Evolution API)": {
+      "main": [
+        [
+          {
+            "node": "Extract Message Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Message Data": {
+      "main": [
+        [
+          {
+            "node": "Ignore Sent Messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ignore Sent Messages": {
+      "main": [
+        [
+          {
+            "node": "Get Active Reservation (Supabase)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Active Reservation (Supabase)": {
+      "main": [
+        [
+          {
+            "node": "Route Keyword",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Keyword": {
+      "main": [
+        [
+          {
+            "node": "Query Wifi FAQ",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Query Key FAQ",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Query Parking FAQ",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Welcome/Menu Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query Wifi FAQ": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query Key FAQ": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query Parking FAQ": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {},
+  "versionId": "6517a26f-9988-4ac2-ac99-4e45b144b20a",
+  "id": "1",
+  "meta": {
+    "templateId": "airbnb-bot"
+  }
+}
